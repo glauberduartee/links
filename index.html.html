@@ -1,0 +1,1252 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Epidemiológico — ICSAP (2016–2025)</title>
+  <!-- Fonte Inter para estética acadêmica/epidemiológica limpa -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            clinical: {
+              bg: '#f4f7f9',
+              surface: '#ffffff',
+              border: '#dce4ec',
+              text: '#0f2537',
+              muted: '#52687a',
+              rs: '#0f6b78',
+              rsLight: '#e0f2f4',
+              poa: '#b45309',
+              poaLight: '#fef3c7',
+              fem: '#be185d',
+              masc: '#1d4ed8',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f4f7f9;
+      color: #0f2537;
+    }
+    .chart-container {
+      position: relative;
+      width: 100%;
+      height: 310px;
+    }
+    @media (min-width: 768px) {
+      .chart-container {
+        height: 340px;
+      }
+    }
+    /* Estilização discreta para barra de rolagem horizontal em tabelas */
+    ::-webkit-scrollbar {
+      height: 8px;
+      width: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #eef2f6;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #b8c7d4;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a8b8;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-teal-100 selection:text-teal-900">
+  <!-- Cabeçalho Acadêmico / Epidemiológico -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-20 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-xs font-semibold bg-teal-50 text-teal-800 border border-teal-200 mb-1.5">
+            <span> Vigilância &amp; Atenção Primária</span>
+            <span class="text-teal-400">•</span>
+            <span>Série Histórica 2016–2025</span>
+          </div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+            ICSAP — Internações por Condições Sensíveis à Atenção Primária
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+            Análise comparativa e temporal para <strong class="font-semibold text-slate-800">Rio Grande do Sul</strong> e <strong class="font-semibold text-slate-800">Porto Alegre</strong> (3 condições selecionadas).
+          </p>
+        </div>
+
+        <!-- Controles Globais: Território, Modo de Exibição e Tabela -->
+        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+          <!-- Abas de Território -->
+          <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200" role="tablist" aria-label="Filtro de território">
+            <button
+              type="button"
+              role="tab"
+              id="tab-rs"
+              data-territory="rs"
+              aria-selected="true"
+              class="territory-tab px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white text-teal-800 shadow-sm"
+            >
+              Rio Grande do Sul
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-poa"
+              data-territory="poa"
+              aria-selected="false"
+              class="territory-tab px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition-all"
+            >
+              Porto Alegre
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-comp"
+              data-territory="comp"
+              aria-selected="false"
+              class="territory-tab px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition-all"
+            >
+              Comparativo RS vs. POA
+            </button>
+          </div>
+
+          <!-- Alternar Absoluto / Taxas e Percentuais -->
+          <button
+            type="button"
+            id="toggle-mode-btn"
+            class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 shadow-xs transition flex items-center gap-2"
+            title="Alternar entre contagens absolutas e taxas/percentuais quando aplicável"
+          >
+            <span id="mode-indicator-dot" class="w-2 h-2 rounded-full bg-teal-600"></span>
+            <span id="mode-label">Modo: Valores Absolutos</span>
+          </button>
+
+          <!-- Alternar Tabela de Dados -->
+          <button
+            type="button"
+            id="toggle-table-btn"
+            aria-expanded="false"
+            class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-teal-700 bg-teal-700 hover:bg-teal-800 text-white shadow-xs transition flex items-center gap-2"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+            <span id="table-btn-text">Ver Tabela de Dados</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <!-- Aviso metodológico sobre lacunas em 2022 e 2023 -->
+    <div class="bg-amber-50/90 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm text-amber-950">
+      <div class="flex items-start gap-3">
+        <span class="mt-0.5 inline-flex items-center justify-center w-5 h-5 rounded-full bg-amber-200 text-amber-900 font-bold text-xs shrink-0">!</span>
+        <p class="leading-relaxed">
+          <strong class="font-semibold">Nota de completude dos dados (2022–2023):</strong> Na planilha de origem, os campos de <em>População Residente</em> e <em>Taxa / 100 mil hab.</em> encontram-se sem registro nos anos de <strong>2022</strong> e <strong>2023</strong> para ambos os territórios. Nos gráficos de Taxa e População, as linhas são interrompidas (<code class="px-1 py-0.5 rounded bg-amber-100 text-amber-900 font-mono text-xs">spanGaps: false</code>) para evitar interpolações indevidas.
+        </p>
+      </div>
+      <span id="active-view-badge" class="self-start sm:self-center shrink-0 px-3 py-1 rounded-full text-xs font-semibold bg-white border border-amber-300 text-amber-900">
+        Visualização: Rio Grande do Sul
+      </span>
+    </div>
+
+    <!-- Cartões de Resumo (KPIs) Dinâmicos -->
+    <section id="kpi-grid" aria-label="Indicadores resumidos do período" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- Preenchido dinamicamente via JavaScript -->
+    </section>
+
+    <!-- Seção de Tabela de Dados Colapsável -->
+    <section id="data-table-section" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 bg-slate-50/70">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">Tabela Consolidada de Dados (2016–2025)</h2>
+          <p class="text-xs text-slate-600">Valores exatos transcritos das planilhas de referência, incluindo totais e participações por sexo.</p>
+        </div>
+        <span class="text-xs font-medium text-slate-500">Células vazias = sem dado na tabela</span>
+      </div>
+      <div id="data-table-content" class="p-4 sm:p-5 overflow-x-auto space-y-6">
+        <!-- Tabelas geradas dinamicamente -->
+      </div>
+    </section>
+
+    <!-- Grade dos 4 Gráficos Epidemiológicos -->
+    <section aria-label="Gráficos epidemiológicos" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <!-- Gráfico 1: Série Histórica de Internações -->
+      <article class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col justify-between">
+        <div>
+          <div class="flex items-start justify-between gap-3 mb-2">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-teal-700">Gráfico 1 • Série Histórica</span>
+              <h2 id="chart1-title" class="text-base sm:text-lg font-bold text-slate-900 mt-0.5">
+                Internações (3 condições) — 2016–2025
+              </h2>
+            </div>
+          </div>
+          <p id="chart1-subtitle" class="text-xs text-slate-600 mb-4">
+            Evolução anual do volume absoluto de internações sensíveis à atenção primária.
+          </p>
+        </div>
+        <div class="chart-container">
+          <canvas id="chart1Canvas" aria-label="Gráfico de Série Histórica de Internações"></canvas>
+        </div>
+        <div id="chart1-footer" class="mt-3 pt-3 border-t border-slate-100 text-xs text-slate-500 flex flex-wrap justify-between gap-2">
+          <!-- Rodapé dinâmico -->
+        </div>
+      </article>
+
+      <!-- Gráfico 2: Taxa de Internação por 100 mil habitantes -->
+      <article class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col justify-between">
+        <div>
+          <div class="flex items-start justify-between gap-3 mb-2">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-amber-700">Gráfico 2 • Risco Populacional</span>
+              <h2 id="chart2-title" class="text-base sm:text-lg font-bold text-slate-900 mt-0.5">
+                Taxa de Internação por 100 mil hab. (2016–2025)
+              </h2>
+            </div>
+          </div>
+          <p id="chart2-subtitle" class="text-xs text-slate-600 mb-4">
+            Taxa padronizada por 100 mil habitantes (sem dados em 2022 e 2023; linha interrompida).
+          </p>
+        </div>
+        <div class="chart-container">
+          <canvas id="chart2Canvas" aria-label="Gráfico de Taxa de Internação por 100 mil habitantes"></canvas>
+        </div>
+        <div id="chart2-footer" class="mt-3 pt-3 border-t border-slate-100 text-xs text-slate-500 flex flex-wrap justify-between gap-2">
+          <!-- Rodapé dinâmico -->
+        </div>
+      </article>
+
+      <!-- Gráfico 3: População Residente -->
+      <article class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col justify-between">
+        <div>
+          <div class="flex items-start justify-between gap-3 mb-2">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-sky-700">Gráfico 3 • Denominador Demográfico</span>
+              <h2 id="chart3-title" class="text-base sm:text-lg font-bold text-slate-900 mt-0.5">
+                População Residente (2016–2025)
+              </h2>
+            </div>
+          </div>
+          <p id="chart3-subtitle" class="text-xs text-slate-600 mb-4">
+            População residente registrada na série histórica (sem dados em 2022 e 2023).
+          </p>
+        </div>
+        <div class="chart-container">
+          <canvas id="chart3Canvas" aria-label="Gráfico de População Residente"></canvas>
+        </div>
+        <div id="chart3-footer" class="mt-3 pt-3 border-t border-slate-100 text-xs text-slate-500 flex flex-wrap justify-between gap-2">
+          <!-- Rodapé dinâmico -->
+        </div>
+      </article>
+
+      <!-- Gráfico 4: Internações por Sexo + Resumo do Período Total -->
+      <article class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col justify-between">
+        <div>
+          <div class="flex items-start justify-between gap-3 mb-2">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-pink-700">Gráfico 4 • Distribuição por Sexo</span>
+              <h2 id="chart4-title" class="text-base sm:text-lg font-bold text-slate-900 mt-0.5">
+                Internações por Sexo: Masculino vs. Feminino (2016–2025)
+              </h2>
+            </div>
+          </div>
+          <p id="chart4-subtitle" class="text-xs text-slate-600 mb-3">
+            Distribuição anual por sexo e resumo acumulado do período (2016–2025).
+          </p>
+        </div>
+
+        <div class="chart-container">
+          <canvas id="chart4Canvas" aria-label="Gráfico de Internações por Sexo"></canvas>
+        </div>
+
+        <!-- Resumo do Período Total (2016–2025) -->
+        <div id="sex-period-summary" class="mt-4 pt-3 border-t border-slate-200">
+          <!-- Preenchido dinamicamente via JavaScript -->
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 text-xs text-slate-500 flex flex-col sm:flex-row justify-between items-center gap-2 border-t border-slate-200/70 mt-4">
+    <span>Fonte: Planilhas ICSAP (3 condições) — Rio Grande do Sul e Porto Alegre (2016–2025).</span>
+    <span>Passe o mouse sobre os pontos ou barras para detalhes ano a ano e variação YoY.</span>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 1. DADOS OFICIAIS DA PLANILHA (2016–2025)
+    // =========================================================================
+    const YEARS = [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025];
+
+    const ICSAP_DATA = {
+      rs: {
+        name: 'Rio Grande do Sul',
+        shortName: 'RS',
+        color: '#0f6b78',
+        colorRgba: 'rgba(15, 107, 120, 0.14)',
+        barColor: 'rgba(15, 107, 120, 0.82)',
+        internacoes: [43147, 40969, 38294, 37808, 29350, 26954, 34888, 34396, 34671, 33253],
+        totalInternacoes: 353730,
+        populacao: [11286500, 11322895, 11329605, 11377239, 11422973, 11466630, null, null, 11229915, 11233263],
+        taxa: [382.29, 361.82, 338.00, 332.31, 256.94, 235.06, null, null, 308.74, 296.02],
+        sexoM: [21569, 20285, 19077, 19024, 15099, 13612, 17238, 16911, 17454, 16835],
+        sexoFem: [21578, 20684, 19217, 18784, 14251, 13342, 17650, 17485, 17217, 16418],
+        // Percentuais totais conforme exibidos na última linha da planilha
+        totalPctM: 50.07,
+        totalPctFem: 49.90
+      },
+      poa: {
+        name: 'Porto Alegre',
+        shortName: 'POA',
+        color: '#b45309',
+        colorRgba: 'rgba(180, 83, 9, 0.14)',
+        barColor: 'rgba(180, 83, 9, 0.82)',
+        internacoes: [4462, 4335, 4035, 4221, 3519, 3245, 4397, 4701, 4739, 4773],
+        totalInternacoes: 42427,
+        populacao: [1481019, 1484941, 1479101, 1483771, 1488252, 1492530, null, null, 1389322, 1388794],
+        taxa: [301.28, 291.93, 272.80, 284.48, 236.45, 217.42, null, null, 341.10, 343.68],
+        sexoM: [2195, 2000, 1877, 2061, 1725, 1569, 2029, 2190, 2243, 2238],
+        sexoFem: [2267, 2335, 2158, 2160, 1794, 1676, 2368, 2511, 2496, 2535],
+        // Percentuais totais conforme exibidos na última linha da planilha
+        totalPctM: 47.44,
+        totalPctFem: 52.60
+      }
+    };
+
+    // =========================================================================
+    // 2. ESTADO DA APLICAÇÃO E INSTÂNCIAS CHART.JS
+    // =========================================================================
+    const state = {
+      territory: 'rs',        // 'rs' | 'poa' | 'comp'
+      rateOrPctMode: false,   // false = absolutos | true = taxas / percentuais / variações
+      tableVisible: false     // exibe ou oculta tabela de dados
+    };
+
+    const charts = {
+      chart1: null,
+      chart2: null,
+      chart3: null,
+      chart4: null
+    };
+
+    // =========================================================================
+    // 3. FUNÇÕES AUXILIARES DE FORMATAÇÃO E CÁLCULO EPIDEMIOLÓGICO
+    // =========================================================================
+    function formatInt(val) {
+      if (val === null || val === undefined || Number.isNaN(val)) return '—';
+      return Math.round(val).toLocaleString('pt-BR');
+    }
+
+    function formatDecimal(val, decimals = 2) {
+      if (val === null || val === undefined || Number.isNaN(val)) return '—';
+      return Number(val).toLocaleString('pt-BR', {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+      });
+    }
+
+    /**
+     * Calcula variação ano a ano (YoY) em relação ao ano anterior disponível.
+     * Retorna { diff, pct } ou null se não houver ano anterior válido.
+     */
+    function calcYoY(series, idx) {
+      if (idx <= 0) return null;
+      const curr = series[idx];
+      const prev = series[idx - 1];
+      if (curr === null || curr === undefined || prev === null || prev === undefined || prev === 0) {
+        return null;
+      }
+      const diff = curr - prev;
+      const pct = (diff / prev) * 100;
+      return { diff, pct, prevYear: YEARS[idx - 1] };
+    }
+
+    function formatYoYBadge(yoy, decimals = 0, unit = '') {
+      if (!yoy) return '<span class="text-slate-400">Sem base anterior</span>';
+      const sign = yoy.diff > 0 ? '+' : '';
+      const diffStr = decimals > 0 ? formatDecimal(yoy.diff, decimals) : formatInt(yoy.diff);
+      const pctStr = `${yoy.pct > 0 ? '+' : ''}${formatDecimal(yoy.pct, 1)}%`;
+      const colorClass = yoy.diff > 0
+        ? 'text-rose-700 bg-rose-50 border-rose-200'
+        : yoy.diff < 0
+          ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+          : 'text-slate-700 bg-slate-100 border-slate-200';
+      return `<span class="inline-flex items-center px-2 py-0.5 rounded-md border text-[11px] font-semibold ${colorClass}">${sign}${diffStr}${unit} (${pctStr} vs ${yoy.prevYear})</span>`;
+    }
+
+    /**
+     * Formata linha de variação YoY para tooltips do Chart.js.
+     */
+    function buildYoYTooltipLine(series, index, decimals = 0, suffix = '') {
+      const yoy = calcYoY(series, index);
+      if (!yoy) return '  Variação YoY: — (início da série ou sem dado anterior)';
+      const sign = yoy.diff > 0 ? '+' : '';
+      const diffFormatted = decimals > 0 ? formatDecimal(yoy.diff, decimals) : formatInt(yoy.diff);
+      const pctFormatted = `${yoy.pct > 0 ? '+' : ''}${formatDecimal(yoy.pct, 2)}%`;
+      return `  Var. YoY (vs ${yoy.prevYear}): ${sign}${diffFormatted}${suffix} (${pctFormatted})`;
+    }
+
+    /**
+     * Nota explicativa para lacunas em 2022 e 2023.
+     */
+    function getMissingNote(year, isPopOrRate) {
+      if (isPopOrRate && (year === 2022 || year === 2023)) {
+        return '  Nota: Sem dado de população/taxa na planilha para 2022 e 2023.';
+      }
+      return null;
+    }
+
+    // =========================================================================
+    // 4. ATUALIZAÇÃO DE KPIS E RESUMO POR SEXO
+    // =========================================================================
+    function renderKPIs() {
+      const container = document.getElementById('kpi-grid');
+      const rs = ICSAP_DATA.rs;
+      const poa = ICSAP_DATA.poa;
+
+      if (state.territory === 'comp') {
+        const rs2025 = rs.internacoes[9];
+        const poa2025 = poa.internacoes[9];
+        const sharePoaInRs2025 = (poa2025 / rs2025) * 100;
+
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <div class="text-xs font-semibold text-teal-800 uppercase tracking-wider">Total RS (2016–2025)</div>
+            <div class="text-2xl font-bold text-slate-900 mt-1">${formatInt(rs.totalInternacoes)}</div>
+            <div class="text-xs text-slate-500 mt-1">2025: ${formatInt(rs2025)} internações (${formatYoYBadge(calcYoY(rs.internacoes, 9))})</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <div class="text-xs font-semibold text-amber-800 uppercase tracking-wider">Total Porto Alegre (2016–2025)</div>
+            <div class="text-2xl font-bold text-slate-900 mt-1">${formatInt(poa.totalInternacoes)}</div>
+            <div class="text-xs text-slate-500 mt-1">2025: ${formatInt(poa2025)} internações (${formatYoYBadge(calcYoY(poa.internacoes, 9))})</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <div class="text-xs font-semibold text-slate-600 uppercase tracking-wider">Taxa 2025 (por 100 mil hab.)</div>
+            <div class="text-lg font-bold text-slate-900 mt-1 flex items-baseline gap-3">
+              <span class="text-teal-800">RS: ${formatDecimal(rs.taxa[9])}</span>
+              <span class="text-amber-800">POA: ${formatDecimal(poa.taxa[9])}</span>
+            </div>
+            <div class="text-xs text-slate-500 mt-1">POA supera o RS em ${formatDecimal(poa.taxa[9] - rs.taxa[9])} pts em 2025</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <div class="text-xs font-semibold text-slate-600 uppercase tracking-wider">Peso de POA no RS (2025)</div>
+            <div class="text-2xl font-bold text-slate-900 mt-1">${formatDecimal(sharePoaInRs2025, 2)}%</div>
+            <div class="text-xs text-slate-500 mt-1">${formatInt(poa2025)} de ${formatInt(rs2025)} internações no estado</div>
+          </div>
+        `;
+        return;
+      }
+
+      const d = ICSAP_DATA[state.territory];
+      const idx2025 = 9;
+      const yoy2025 = calcYoY(d.internacoes, idx2025);
+      const yoyTaxa2025 = calcYoY(d.taxa, idx2025);
+      const yoyPop2025 = calcYoY(d.populacao, idx2025);
+
+      container.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="text-xs font-semibold uppercase tracking-wider" style="color:${d.color}">Total de Internações (2016–2025)</div>
+          <div class="text-2xl font-bold text-slate-900 mt-1">${formatInt(d.totalInternacoes)}</div>
+          <div class="text-xs text-slate-500 mt-1">Soma exata das 3 condições no decênio (${d.shortName})</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="text-xs font-semibold text-slate-600 uppercase tracking-wider">Internações em 2025</div>
+          <div class="text-2xl font-bold text-slate-900 mt-1">${formatInt(d.internacoes[idx2025])}</div>
+          <div class="text-xs text-slate-500 mt-1.5">${formatYoYBadge(yoy2025)}</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="text-xs font-semibold text-slate-600 uppercase tracking-wider">Taxa em 2025 (/100 mil hab.)</div>
+          <div class="text-2xl font-bold text-slate-900 mt-1">${formatDecimal(d.taxa[idx2025])}</div>
+          <div class="text-xs text-slate-500 mt-1.5">${formatYoYBadge(yoyTaxa2025, 2)}</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="text-xs font-semibold text-slate-600 uppercase tracking-wider">População Residente (2025)</div>
+          <div class="text-2xl font-bold text-slate-900 mt-1">${formatInt(d.populacao[idx2025])}</div>
+          <div class="text-xs text-slate-500 mt-1.5">${formatYoYBadge(yoyPop2025)}</div>
+        </div>
+      `;
+    }
+
+    function renderSexSummary() {
+      const box = document.getElementById('sex-period-summary');
+
+      const buildBlock = (d) => {
+        const sumM = d.sexoM.reduce((a, b) => a + b, 0);
+        const sumFem = d.sexoFem.reduce((a, b) => a + b, 0);
+        return `
+          <div class="rounded-xl bg-slate-50 border border-slate-200/90 p-3">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="text-xs font-bold text-slate-800">${d.name} — Total (2016–2025): ${formatInt(d.totalInternacoes)}</span>
+              <span class="text-[11px] text-slate-500">Soma M+F: ${formatInt(sumM + sumFem)}</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5 text-xs">
+              <div class="bg-white rounded-lg border border-blue-100 p-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="font-semibold text-blue-800">Sexo Masculino</span>
+                  <span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-900 font-bold">${formatDecimal(d.totalPctM, 2)}%</span>
+                </div>
+                <div class="text-slate-600 mt-1 font-medium">${formatInt(sumM)} internações</div>
+              </div>
+              <div class="bg-white rounded-lg border border-pink-100 p-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="font-semibold text-pink-800">Sexo Feminino</span>
+                  <span class="px-1.5 py-0.5 rounded bg-pink-50 text-pink-900 font-bold">${formatDecimal(d.totalPctFem, 2)}%</span>
+                </div>
+                <div class="text-slate-600 mt-1 font-medium">${formatInt(sumFem)} internações</div>
+              </div>
+            </div>
+          </div>
+        `;
+      };
+
+      if (state.territory === 'comp') {
+        box.innerHTML = `
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Resumo do Período Total (2016–2025) — Conforme Planilha</div>
+          <div class="grid grid-cols-1 gap-3">
+            ${buildBlock(ICSAP_DATA.rs)}
+            ${buildBlock(ICSAP_DATA.poa)}
+          </div>
+        `;
+      } else {
+        box.innerHTML = `
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Resumo do Período Total (2016–2025) — Conforme Planilha</div>
+          ${buildBlock(ICSAP_DATA[state.territory])}
+        `;
+      }
+    }
+
+    // =========================================================================
+    // 5. CONSTRUÇÃO E ATUALIZAÇÃO DOS 4 GRÁFICOS (CHART.JS)
+    // =========================================================================
+    function destroyChart(key) {
+      if (charts[key]) {
+        charts[key].destroy();
+        charts[key] = null;
+      }
+    }
+
+    /**
+     * Gráfico 1: Internações (3 condições) — Série Histórica (2016–2025).
+     * Em modo 'rateOrPctMode' (Taxas / Percentuais / Variação), exibe a variação % YoY
+     * ou participação relativa quando aplicável, mantendo absolutos como padrão.
+     */
+    function renderChart1() {
+      destroyChart('chart1');
+      const ctx = document.getElementById('chart1Canvas').getContext('2d');
+      const titleEl = document.getElementById('chart1-title');
+      const subEl = document.getElementById('chart1-subtitle');
+      const footerEl = document.getElementById('chart1-footer');
+
+      const useYoYPct = state.rateOrPctMode;
+      const getSeriesValues = (arr) => {
+        if (!useYoYPct) return arr;
+        return arr.map((val, i) => {
+          const yoy = calcYoY(arr, i);
+          return yoy ? Number(yoy.pct.toFixed(2)) : null;
+        });
+      };
+
+      let datasets = [];
+      if (state.territory === 'comp') {
+        titleEl.textContent = useYoYPct
+          ? 'Variação Anual (%) das Internações — RS vs. POA (2016–2025)'
+          : 'Internações (3 condições) — RS vs. POA (2016–2025)';
+        subEl.textContent = useYoYPct
+          ? 'Variação percentual ano a ano (YoY) no volume de internações.'
+          : 'Comparativo direto da série histórica de internações entre Estado e Capital.';
+
+        datasets = [
+          {
+            label: useYoYPct ? 'RS — Var. YoY (%)' : 'Rio Grande do Sul (Internações)',
+            data: getSeriesValues(ICSAP_DATA.rs.internacoes),
+            borderColor: ICSAP_DATA.rs.color,
+            backgroundColor: useYoYPct ? ICSAP_DATA.rs.barColor : ICSAP_DATA.rs.colorRgba,
+            borderWidth: 2.5,
+            pointRadius: 4,
+            pointHoverRadius: 6,
+            tension: 0.25,
+            fill: !useYoYPct,
+            spanGaps: false
+          },
+          {
+            label: useYoYPct ? 'POA — Var. YoY (%)' : 'Porto Alegre (Internações)',
+            data: getSeriesValues(ICSAP_DATA.poa.internacoes),
+            borderColor: ICSAP_DATA.poa.color,
+            backgroundColor: useYoYPct ? ICSAP_DATA.poa.barColor : ICSAP_DATA.poa.colorRgba,
+            borderWidth: 2.5,
+            pointRadius: 4,
+            pointHoverRadius: 6,
+            tension: 0.25,
+            fill: !useYoYPct,
+            spanGaps: false
+          }
+        ];
+
+        footerEl.innerHTML = `
+          <span>Total RS (2016–2025): <strong>${formatInt(ICSAP_DATA.rs.totalInternacoes)}</strong></span>
+          <span>Total POA (2016–2025): <strong>${formatInt(ICSAP_DATA.poa.totalInternacoes)}</strong></span>
+        `;
+      } else {
+        const d = ICSAP_DATA[state.territory];
+        titleEl.textContent = useYoYPct
+          ? `Variação Anual (%) das Internações — ${d.name} (2016–2025)`
+          : `Internações (3 condições) — ${d.name} (2016–2025)`;
+        subEl.textContent = useYoYPct
+          ? `Variação percentual ano a ano (YoY) em ${d.name}.`
+          : `Série histórica de internações em ${d.name} (Total 2016–2025: ${formatInt(d.totalInternacoes)}).`;
+
+        datasets = [
+          {
+            label: useYoYPct ? `${d.shortName} — Variação YoY (%)` : `${d.name} (Internações)`,
+            data: getSeriesValues(d.internacoes),
+            borderColor: d.color,
+            backgroundColor: useYoYPct ? d.barColor : d.colorRgba,
+            borderWidth: 2.5,
+            pointRadius: 4.5,
+            pointHoverRadius: 6.5,
+            tension: 0.25,
+            fill: !useYoYPct,
+            spanGaps: false
+          }
+        ];
+
+        footerEl.innerHTML = `
+          <span>Total acumulado (2016–2025): <strong>${formatInt(d.totalInternacoes)}</strong></span>
+          <span>Mínimo: <strong>${formatInt(Math.min(...d.internacoes))}</strong> (2021) • Máximo: <strong>${formatInt(Math.max(...d.internacoes))}</strong> (2016${d.shortName === 'POA' ? ' / 2025 próximo' : ''})</span>
+        `;
+      }
+
+      charts.chart1 = new Chart(ctx, {
+        type: useYoYPct ? 'bar' : 'line',
+        data: { labels: YEARS, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8 } },
+            tooltip: {
+              backgroundColor: 'rgba(15, 37, 55, 0.96)',
+              padding: 12,
+              titleFont: { weight: 'bold', size: 13 },
+              bodyFont: { size: 12 },
+              callbacks: {
+                label: (context) => {
+                  const idx = context.dataIndex;
+                  const isPoaDataset = context.dataset.label.includes('POA') || context.dataset.label.includes('Porto Alegre');
+                  const sourceArr = state.territory === 'comp'
+                    ? (isPoaDataset ? ICSAP_DATA.poa.internacoes : ICSAP_DATA.rs.internacoes)
+                    : ICSAP_DATA[state.territory].internacoes;
+                  const exactVal = sourceArr[idx];
+
+                  if (useYoYPct) {
+                    const v = context.parsed.y;
+                    if (v === null || v === undefined) {
+                      return ` ${context.dataset.label}: — (Total abs.: ${formatInt(exactVal)})`;
+                    }
+                    return ` ${context.dataset.label}: ${v > 0 ? '+' : ''}${formatDecimal(v, 2)}% (Absoluto: ${formatInt(exactVal)})`;
+                  }
+                  return ` ${context.dataset.label}: ${formatInt(exactVal)} internações`;
+                },
+                afterLabel: (context) => {
+                  const idx = context.dataIndex;
+                  const isPoaDataset = context.dataset.label.includes('POA') || context.dataset.label.includes('Porto Alegre');
+                  const sourceArr = state.territory === 'comp'
+                    ? (isPoaDataset ? ICSAP_DATA.poa.internacoes : ICSAP_DATA.rs.internacoes)
+                    : ICSAP_DATA[state.territory].internacoes;
+                  return buildYoYTooltipLine(sourceArr, idx, 0, ' internações');
+                }
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false } },
+            y: {
+              beginAtZero: !useYoYPct && state.territory !== 'comp',
+              ticks: {
+                callback: (val) => useYoYPct ? `${formatDecimal(val, 1)}%` : formatInt(val)
+              }
+            }
+          }
+        }
+      });
+    }
+
+    /**
+     * Gráfico 2: Taxa de Internação por 100 mil habitantes (2016–2025).
+     * 2022 e 2023 têm valor `null` na planilha e `spanGaps: false`.
+     */
+    function renderChart2() {
+      destroyChart('chart2');
+      const ctx = document.getElementById('chart2Canvas').getContext('2d');
+      const titleEl = document.getElementById('chart2-title');
+      const subEl = document.getElementById('chart2-subtitle');
+      const footerEl = document.getElementById('chart2-footer');
+
+      let datasets = [];
+      if (state.territory === 'comp') {
+        titleEl.textContent = 'Taxa de Internação por 100 mil hab. — RS vs. POA (2016–2025)';
+        subEl.textContent = 'Comparação das taxas por 100 mil habitantes (2022 e 2023 sem registro; spanGaps: false).';
+
+        datasets = [
+          {
+            label: 'RS — Taxa / 100 mil hab.',
+            data: ICSAP_DATA.rs.taxa,
+            borderColor: ICSAP_DATA.rs.color,
+            backgroundColor: ICSAP_DATA.rs.colorRgba,
+            borderWidth: 2.5,
+            pointRadius: 4.5,
+            pointHoverRadius: 6.5,
+            tension: 0.2,
+            fill: false,
+            spanGaps: false
+          },
+          {
+            label: 'Porto Alegre — Taxa / 100 mil hab.',
+            data: ICSAP_DATA.poa.taxa,
+            borderColor: ICSAP_DATA.poa.color,
+            backgroundColor: ICSAP_DATA.poa.colorRgba,
+            borderWidth: 2.5,
+            pointRadius: 4.5,
+            pointHoverRadius: 6.5,
+            tension: 0.2,
+            fill: false,
+            spanGaps: false
+          }
+        ];
+
+        footerEl.innerHTML = `
+          <span>2021: RS <strong>235,06</strong> vs. POA <strong>217,42</strong></span>
+          <span>2024–2025: POA supera RS (2025: POA <strong>343,68</strong> vs. RS <strong>296,02</strong>)</span>
+        `;
+      } else {
+        const d = ICSAP_DATA[state.territory];
+        titleEl.textContent = `Taxa de Internação por 100 mil hab. — ${d.name} (2016–2025)`;
+        subEl.textContent = `Taxa por 100 mil habitantes em ${d.name} (sem dados em 2022 e 2023; linha interrompida).`;
+
+        datasets = [
+          {
+            label: `${d.shortName} — Taxa / 100 mil hab.`,
+            data: d.taxa,
+            borderColor: d.color,
+            backgroundColor: d.colorRgba,
+            borderWidth: 2.5,
+            pointRadius: 4.5,
+            pointHoverRadius: 6.5,
+            tension: 0.2,
+            fill: true,
+            spanGaps: false
+          }
+        ];
+
+        const validRates = d.taxa.filter((v) => v !== null);
+        footerEl.innerHTML = `
+          <span>Menor taxa registrada: <strong>${formatDecimal(Math.min(...validRates))}</strong> (2021)</span>
+          <span>Maior taxa registrada: <strong>${formatDecimal(Math.max(...validRates))}</strong> (${d.shortName === 'RS' ? '2016' : '2025'})</span>
+        `;
+      }
+
+      charts.chart2 = new Chart(ctx, {
+        type: 'line',
+        data: { labels: YEARS, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8 } },
+            tooltip: {
+              backgroundColor: 'rgba(15, 37, 55, 0.96)',
+              padding: 12,
+              callbacks: {
+                label: (context) => {
+                  const val = context.parsed.y;
+                  if (val === null || val === undefined) {
+                    return ` ${context.dataset.label}: Sem dado na planilha`;
+                  }
+                  return ` ${context.dataset.label}: ${formatDecimal(val, 2)} / 100 mil hab.`;
+                },
+                afterLabel: (context) => {
+                  const idx = context.dataIndex;
+                  const year = YEARS[idx];
+                  const isPoaDataset = context.dataset.label.includes('POA') || context.dataset.label.includes('Porto Alegre');
+                  const sourceArr = state.territory === 'comp'
+                    ? (isPoaDataset ? ICSAP_DATA.poa.taxa : ICSAP_DATA.rs.taxa)
+                    : ICSAP_DATA[state.territory].taxa;
+
+                  if (sourceArr[idx] === null || sourceArr[idx] === undefined) {
+                    return getMissingNote(year, true);
+                  }
+                  return buildYoYTooltipLine(sourceArr, idx, 2, ' pts');
+                }
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false } },
+            y: {
+              ticks: {
+                callback: (val) => formatDecimal(val, 0)
+              }
+            }
+          }
+        }
+      });
+    }
+
+    /**
+     * Gráfico 3: População Residente (2016–2025).
+     * 2022 e 2023 sem dado na planilha (spanGaps: false).
+     */
+    function renderChart3() {
+      destroyChart('chart3');
+      const ctx = document.getElementById('chart3Canvas').getContext('2d');
+      const titleEl = document.getElementById('chart3-title');
+      const subEl = document.getElementById('chart3-subtitle');
+      const footerEl = document.getElementById('chart3-footer');
+
+      let datasets = [];
+      if (state.territory === 'comp') {
+        titleEl.textContent = 'População Residente — RS vs. POA (2016–2025)';
+        subEl.textContent = 'Evolução populacional registrada na planilha (2022 e 2023 sem registro; spanGaps: false).';
+
+        datasets = [
+          {
+            label: 'RS — População Residente',
+            data: ICSAP_DATA.rs.populacao,
+            borderColor: ICSAP_DATA.rs.color,
+            backgroundColor: ICSAP_DATA.rs.colorRgba,
+            borderWidth: 2.5,
+            pointRadius: 4,
+            pointHoverRadius: 6,
+            tension: 0.2,
+            fill: false,
+            spanGaps: false
+          },
+          {
+            label: 'Porto Alegre — População Residente',
+            data: ICSAP_DATA.poa.populacao,
+            borderColor: ICSAP_DATA.poa.color,
+            backgroundColor: ICSAP_DATA.poa.colorRgba,
+            borderWidth: 2.5,
+            pointRadius: 4,
+            pointHoverRadius: 6,
+            tension: 0.2,
+            fill: false,
+            spanGaps: false
+          }
+        ];
+
+        footerEl.innerHTML = `
+          <span>RS (2025): <strong>${formatInt(ICSAP_DATA.rs.populacao[9])}</strong></span>
+          <span>POA (2025): <strong>${formatInt(ICSAP_DATA.poa.populacao[9])}</strong></span>
+        `;
+      } else {
+        const d = ICSAP_DATA[state.territory];
+        titleEl.textContent = `População Residente — ${d.name} (2016–2025)`;
+        subEl.textContent = `População residente em ${d.name} (sem dados em 2022 e 2023; linha interrompida).`;
+
+        datasets = [
+          {
+            label: `${d.name} (População Residente)`,
+            data: d.populacao,
+            borderColor: d.color,
+            backgroundColor: d.colorRgba,
+            borderWidth: 2.5,
+            pointRadius: 4.5,
+            pointHoverRadius: 6.5,
+            tension: 0.2,
+            fill: true,
+            spanGaps: false
+          }
+        ];
+
+        footerEl.innerHTML = `
+          <span>2016: <strong>${formatInt(d.populacao[0])}</strong></span>
+          <span>2025: <strong>${formatInt(d.populacao[9])}</strong></span>
+        `;
+      }
+
+      charts.chart3 = new Chart(ctx, {
+        type: 'line',
+        data: { labels: YEARS, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8 } },
+            tooltip: {
+              backgroundColor: 'rgba(15, 37, 55, 0.96)',
+              padding: 12,
+              callbacks: {
+                label: (context) => {
+                  const val = context.parsed.y;
+                  if (val === null || val === undefined) {
+                    return ` ${context.dataset.label}: Sem dado na planilha`;
+                  }
+                  return ` ${context.dataset.label}: ${formatInt(val)} hab.`;
+                },
+                afterLabel: (context) => {
+                  const idx = context.dataIndex;
+                  const year = YEARS[idx];
+                  const isPoaDataset = context.dataset.label.includes('POA') || context.dataset.label.includes('Porto Alegre');
+                  const sourceArr = state.territory === 'comp'
+                    ? (isPoaDataset ? ICSAP_DATA.poa.populacao : ICSAP_DATA.rs.populacao)
+                    : ICSAP_DATA[state.territory].populacao;
+
+                  if (sourceArr[idx] === null || sourceArr[idx] === undefined) {
+                    return getMissingNote(year, true);
+                  }
+                  return buildYoYTooltipLine(sourceArr, idx, 0, ' hab.');
+                }
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false } },
+            y: {
+              ticks: {
+                callback: (val) => {
+                  if (val >= 1000000) return `${(val / 1000000).toFixed(1).replace('.', ',')}M`;
+                  return formatInt(val);
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    /**
+     * Gráfico 4: Internações por Sexo (Masculino vs. Feminino, 2016–2025).
+     * Em 'rateOrPctMode', mostra a participação percentual (%) anual de cada sexo.
+     */
+    function renderChart4() {
+      destroyChart('chart4');
+      const ctx = document.getElementById('chart4Canvas').getContext('2d');
+      const titleEl = document.getElementById('chart4-title');
+      const subEl = document.getElementById('chart4-subtitle');
+
+      const usePct = state.rateOrPctMode;
+
+      const calcAnnualPct = (sexArr, totalArr) =>
+        sexArr.map((v, i) => totalArr[i] ? Number(((v / totalArr[i]) * 100).toFixed(2)) : 0);
+
+      let datasets = [];
+
+      if (state.territory === 'comp') {
+        titleEl.textContent = usePct
+          ? 'Participação (%) por Sexo — RS vs. POA (2016–2025)'
+          : 'Internações por Sexo — RS vs. POA (2016–2025)';
+        subEl.textContent = usePct
+          ? 'Participação percentual anual de Masculino e Feminino em cada território.'
+          : 'Barras agrupadas por ano comparando Sexo M e Sexo Fem em RS e Porto Alegre.';
+
+        datasets = [
+          {
+            label: usePct ? 'RS — Masc. (%)' : 'RS — Sexo M',
+            data: usePct ? calcAnnualPct(ICSAP_DATA.rs.sexoM, ICSAP_DATA.rs.internacoes) : ICSAP_DATA.rs.sexoM,
+            backgroundColor: '#1d4ed8',
+            borderRadius: 4
+          },
+          {
+            label: usePct ? 'RS — Fem. (%)' : 'RS — Sexo Fem',
+            data: usePct ? calcAnnualPct(ICSAP_DATA.rs.sexoFem, ICSAP_DATA.rs.internacoes) : ICSAP_DATA.rs.sexoFem,
+            backgroundColor: '#be185d',
+            borderRadius: 4
+          },
+          {
+            label: usePct ? 'POA — Masc. (%)' : 'POA — Sexo M',
+            data: usePct ? calcAnnualPct(ICSAP_DATA.poa.sexoM, ICSAP_DATA.poa.internacoes) : ICSAP_DATA.poa.sexoM,
+            backgroundColor: '#60a5fa',
+            borderRadius: 4
+          },
+          {
+            label: usePct ? 'POA — Fem. (%)' : 'POA — Sexo Fem',
+            data: usePct ? calcAnnualPct(ICSAP_DATA.poa.sexoFem, ICSAP_DATA.poa.internacoes) : ICSAP_DATA.poa.sexoFem,
+            backgroundColor: '#f472b6',
+            borderRadius: 4
+          }
+        ];
+      } else {
+        const d = ICSAP_DATA[state.territory];
+        titleEl.textContent = usePct
+          ? `Participação Anual (%) por Sexo — ${d.name} (2016–2025)`
+          : `Internações por Sexo — ${d.name} (2016–2025)`;
+        subEl.textContent = usePct
+          ? `Proporção anual (%) de internações masculinas e femininas em ${d.name}.`
+          : `Comparação anual entre Sexo Masculino e Sexo Feminino em ${d.name}.`;
+
+        datasets = [
+          {
+            label: usePct ? 'Sexo Masculino (%)' : 'Sexo Masculino (M)',
+            data: usePct ? calcAnnualPct(d.sexoM, d.internacoes) : d.sexoM,
+            backgroundColor: '#1d4ed8',
+            borderRadius: 6
+          },
+          {
+            label: usePct ? 'Sexo Feminino (%)' : 'Sexo Feminino (Fem)',
+            data: usePct ? calcAnnualPct(d.sexoFem, d.internacoes) : d.sexoFem,
+            backgroundColor: '#be185d',
+            borderRadius: 6
+          }
+        ];
+      }
+
+      charts.chart4 = new Chart(ctx, {
+        type: 'bar',
+        data: { labels: YEARS, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8 } },
+            tooltip: {
+              backgroundColor: 'rgba(15, 37, 55, 0.96)',
+              padding: 12,
+              callbacks: {
+                label: (context) => {
+                  const idx = context.dataIndex;
+                  const lbl = context.dataset.label;
+                  const isPoa = lbl.includes('POA');
+                  const isFem = lbl.includes('Fem');
+                  const terrObj = isPoa ? ICSAP_DATA.poa : (state.territory === 'comp' ? ICSAP_DATA.rs : ICSAP_DATA[state.territory]);
+                  const absVal = isFem ? terrObj.sexoFem[idx] : terrObj.sexoM[idx];
+                  const totYear = terrObj.internacoes[idx];
+                  const share = totYear ? ((absVal / totYear) * 100).toFixed(2) : '0,00';
+
+                  if (usePct) {
+                    return ` ${lbl}: ${formatDecimal(context.parsed.y, 2)}% (${formatInt(absVal)} internações)`;
+                  }
+                  return ` ${lbl}: ${formatInt(absVal)} internações (${share.replace('.', ',')}%)`;
+                },
+                afterLabel: (context) => {
+                  const idx = context.dataIndex;
+                  const lbl = context.dataset.label;
+                  const isPoa = lbl.includes('POA');
+                  const isFem = lbl.includes('Fem');
+                  const terrObj = isPoa ? ICSAP_DATA.poa : (state.territory === 'comp' ? ICSAP_DATA.rs : ICSAP_DATA[state.territory]);
+                  const absArr = isFem ? terrObj.sexoFem : terrObj.sexoM;
+                  return buildYoYTooltipLine(absArr, idx, 0, ' internações');
+                }
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false } },
+            y: {
+              beginAtZero: true,
+              ticks: {
+                callback: (val) => usePct ? `${formatDecimal(val, 0)}%` : formatInt(val)
+              }
+            }
+          }
+        }
+      });
+
+      renderSexSummary();
+    }
+
+    // =========================================================================
+    // 6. TABELA DE DADOS EXATOS (INSPEÇÃO)
+    // =========================================================================
+    function renderDataTable() {
+      const container = document.getElementById('data-table-content');
+
+      const renderTerritoryTables = (d) => {
+        const sumM = d.sexoM.reduce((a, b) => a + b, 0);
+        const sumFem = d.sexoFem.reduce((a, b) => a + b, 0);
+
+        const rowsTop = YEARS.map((yr, i) => `
+          <tr class="border-b border-slate-100 hover:bg-slate-50/80">
+            <td class="py-2 px-3 font-semibold text-slate-900">${yr}</td>
+            <td class="py-2 px-3 text-right font-medium text-slate-800">${formatInt(d.internacoes[i])}</td>
+            <td class="py-2 px-3 text-right text-slate-700">${d.populacao[i] !== null ? formatInt(d.populacao[i]) : '<span class="text-slate-400 italic">sem dado</span>'}</td>
+            <td class="py-2 px-3 text-right font-medium text-slate-800">${d.taxa[i] !== null ? formatDecimal(d.taxa[i], 2) : '<span class="text-slate-400 italic">sem dado</span>'}</td>
+          </tr>
+        `).join('');
+
+        const rowsSex = YEARS.map((yr, i) => `
+          <tr class="border-b border-slate-100 hover:bg-slate-50/80">
+            <td class="py-2 px-3 font-semibold text-slate-900">${yr}</td>
+            <td class="py-2 px-3 text-right font-medium text-slate-800">${formatInt(d.internacoes[i])}</td>
+            <td class="py-2 px-3 text-right text-blue-900 font-medium">${formatInt(d.sexoM[i])}</td>
+            <td class="py-2 px-3 text-right text-pink-900 font-medium">${formatInt(d.sexoFem[i])}</td>
+          </tr>
+        `).join('');
+
+        return `
+          <div class="space-y-4">
+            <h3 class="text-sm font-bold uppercase tracking-wider px-3 py-1.5 rounded-lg inline-block" style="background:${d.colorRgba}; color:${d.color}">
+              ${d.name} — ICSAP / 100 mil hab. e por Sexo M/F
+            </h3>
+            <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+              <!-- Tabela Superior -->
+              <div class="border border-slate-200 rounded-xl overflow-x-auto">
+                <table class="w-full text-xs sm:text-sm text-left border-collapse">
+                  <thead class="bg-lime-200/70 text-slate-900 font-semibold border-b border-slate-300">
+                    <tr>
+                      <th class="py-2.5 px-3">Ano</th>
+                      <th class="py-2.5 px-3 text-right">Internações (3 condições)</th>
+                      <th class="py-2.5 px-3 text-right">População Residente</th>
+                      <th class="py-2.5 px-3 text-right">Taxa / 100 mil hab.</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${rowsTop}
+                  </tbody>
+                  <tfoot class="bg-lime-200/80 font-bold text-slate-900 border-t-2 border-slate-300">
+                    <tr>
+                      <td class="py-2.5 px-3">TOTAL</td>
+                      <td class="py-2.5 px-3 text-right">${formatInt(d.totalInternacoes)}</td>
+                      <td class="py-2.5 px-3 text-right text-slate-500">—</td>
+                      <td class="py-2.5 px-3 text-right text-slate-500">—</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+
+              <!-- Tabela Inferior (Sexo M/F) -->
+              <div class="border border-slate-200 rounded-xl overflow-x-auto">
+                <table class="w-full text-xs sm:text-sm text-left border-collapse">
+                  <thead class="bg-lime-200/70 text-slate-900 font-semibold border-b border-slate-300">
+                    <tr>
+                      <th class="py-2.5 px-3">Ano</th>
+                      <th class="py-2.5 px-3 text-right">Internações (3 condições)</th>
+                      <th class="py-2.5 px-3 text-right">Sexo M</th>
+                      <th class="py-2.5 px-3 text-right">Sexo Fem</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${rowsSex}
+                  </tbody>
+                  <tfoot class="bg-lime-200/80 font-bold text-slate-900 border-t-2 border-slate-300">
+                    <tr>
+                      <td class="py-2.5 px-3">TOTAL</td>
+                      <td class="py-2.5 px-3 text-right">${formatInt(d.totalInternacoes)}</td>
+                      <td class="py-2.5 px-3 text-right">${formatDecimal(d.totalPctM, 2)}% <span class="font-normal text-xs text-slate-700">(${formatInt(sumM)})</span></td>
+                      <td class="py-2.5 px-3 text-right">${formatDecimal(d.totalPctFem, 2)}% <span class="font-normal text-xs text-slate-700">(${formatInt(sumFem)})</span></td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          </div>
+        `;
+      };
+
+      if (state.territory === 'comp') {
+        container.innerHTML = renderTerritoryTables(ICSAP_DATA.rs) + renderTerritoryTables(ICSAP_DATA.poa);
+      } else {
+        container.innerHTML = renderTerritoryTables(ICSAP_DATA[state.territory]);
+      }
+    }
+
+    // =========================================================================
+    // 7. CONTROLES INTERATIVOS E SINCRONIZAÇÃO DE UI
+    // =========================================================================
+    function syncTabStyles() {
+      const tabs = document.querySelectorAll('.territory-tab');
+      const badge = document.getElementById('active-view-badge');
+
+      tabs.forEach((tab) => {
+        const isSelected = tab.dataset.territory === state.territory;
+        tab.setAttribute('aria-selected', String(isSelected));
+        if (isSelected) {
+          tab.className = 'territory-tab px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white text-teal-800 shadow-sm';
+        } else {
+          tab.className = 'territory-tab px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition-all';
+        }
+      });
+
+      const badgeMap = {
+        rs: 'Visualização: Rio Grande do Sul',
+        poa: 'Visualização: Porto Alegre',
+        comp: 'Visualização: Comparativo RS vs. Porto Alegre'
+      };
+      badge.textContent = badgeMap[state.territory];
+    }
+
+    function syncModeButton() {
+      const label = document.getElementById('mode-label');
+      const dot = document.getElementById('mode-indicator-dot');
+      if (state.rateOrPctMode) {
+        label.textContent = 'Modo: Variações / % (Sexo)';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-600';
+      } else {
+        label.textContent = 'Modo: Valores Absolutos';
+        dot.className = 'w-2 h-2 rounded-full bg-teal-600';
+      }
+    }
+
+    function refreshDashboard() {
+      syncTabStyles();
+      syncModeButton();
+      renderKPIs();
+      renderChart1();
+      renderChart2();
+      renderChart3();
+      renderChart4();
+      if (state.tableVisible) {
+        renderDataTable();
+      }
+    }
+
+    // Event Listeners
+    document.querySelectorAll('.territory-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        state.territory = tab.dataset.territory;
+        refreshDashboard();
+      });
+    });
+
+    document.getElementById('toggle-mode-btn').addEventListener('click', () => {
+      state.rateOrPctMode = !state.rateOrPctMode;
+      refreshDashboard();
+    });
+
+    document.getElementById('toggle-table-btn').addEventListener('click', (e) => {
+      state.tableVisible = !state.tableVisible;
+      const section = document.getElementById('data-table-section');
+      const btnText = document.getElementById('table-btn-text');
+      e.currentTarget.setAttribute('aria-expanded', String(state.tableVisible));
+
+      if (state.tableVisible) {
+        section.classList.remove('hidden');
+        btnText.textContent = 'Ocultar Tabela de Dados';
+        renderDataTable();
+      } else {
+        section.classList.add('hidden');
+        btnText.textContent = 'Ver Tabela de Dados';
+      }
+    });
+
+    // Inicialização segura após carregamento da janela
+    window.addEventListener('load', () => {
+      refreshDashboard();
+    });
+  </script>
+</body>
+</html>
